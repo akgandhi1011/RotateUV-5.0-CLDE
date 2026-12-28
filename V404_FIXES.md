@@ -1,12 +1,20 @@
 # V4.0.4 - the two outstanding defects
 
-Four files changed. The rounded-box seam layout is untouched: 33 of the 35
-corpus meshes produce byte-identical results to V4.0.3.
+The rounded-box seam layout is untouched: 33 of the 35 corpus meshes produce
+byte-identical results to V4.0.3.
 
-    src/autoseam_worker.cpp      +164 -2   new relieveClosedBags() pass
-    tests/fixtures.py            +25  -1   chamfer_box() was not a closed mesh
-    tests/quality_gate.py        +12  -0   per-mesh min_charts guard
-    tests/quality_baseline.json  +14 -13   three entries re-recorded
+    src/autoseam_worker.cpp              new relieveClosedBags() pass
+    tests/fixtures.py                    chamfer_box() was not a closed mesh
+    tests/quality_gate.py                per-mesh min_charts guard
+    tests/quality_baseline.json          three entries re-recorded
+    tests/worker_version.py        NEW   single source of truth for the version
+    tests/run_regression.py              stale chamfer_box/sphere expectations
+    tests/test_surface_recognition.py    stale CHAMFERED_BOX expectation
+    tests/test_v40_windows_smoke.py      stale chamfer_box seam count
+    tests/test_consolidated_symmetry.py  version read from source
+    tests/test_stage3_seams.py           version read from source
+    .github/workflows/build-windows.yml  version bump, stages V404_FIXES.md
+    .gitignore                     NEW   restored; V4.0 had dropped it
 
 ----------------------------------------------------------------------
 
@@ -148,3 +156,41 @@ a known defect, not waived.
   - `--no-bag-relief` reproduces V4.0.3 output exactly
   - sources are ASCII-only, no tabs, no trailing whitespace
   - `dist/` holds a Linux build for local checking only; CI builds the EXE
+
+----------------------------------------------------------------------
+
+## Version drift - the CI failure this release caused, and the root cause
+
+Bumping 4.0.3 -> 4.0.4 broke CI, in `tests/run_regression.py`:
+
+    AssertionError: Bad worker version: 'RotateUV_AutoSeam 4.0.4-optionA-rc1'
+
+Five separate files hardcoded the expected version string, and one of them
+held it as a regex with escaped dots:
+
+    re.fullmatch(r"RotateUV_AutoSeam 4\.0\.3-optionA-rc1\s*", ...)
+
+An audit that greps for the plain `4.0.3` does not see `4\.0\.3`. That is why
+the bump looked complete and was not, and why the failure only appeared after
+the push rather than before it.
+
+Fixed at the root rather than by patching the fifth copy. `tests/worker_version.py`
+reads `RUV_AUTOSEAM_VERSION` straight out of `src/autoseam_worker.cpp`, and all
+five call sites now use it. Nothing hardcodes the version any more, so the next
+release is a one-line edit in the .cpp and cannot drift. The helper resolves
+`../src/` relative to itself, which holds both in the repository and in the CI
+staging tree, since both put `src/` and `tests/` side by side.
+
+Two more stale expectations in `run_regression.py` would have failed the same
+step straight afterwards, both consequences of the real fixes above:
+
+    chamfer_box   7 seams, 1 chart   ->  20 seams, 6 charts   (fixture repaired)
+    sphere       12 seams            ->  24 seams             (bag relief)
+
+## The whole workflow is now replayed locally before shipping
+
+Both jobs, every step, in the order the YAML runs them: Linux compile, version
+assertion, `fixtures.py`, all nine test scripts, `quality_gate.py`, the staging
+step, the rebuild from staged sources, and the Windows smoke test against that
+rebuild. All pass. The previous package was checked with the quality gate and
+the staging step only, which is exactly why `run_regression.py` slipped through.

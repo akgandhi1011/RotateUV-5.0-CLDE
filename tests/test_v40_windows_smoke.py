@@ -9,7 +9,9 @@ import subprocess
 import sys
 import tempfile
 
-EXPECTED_VERSION = 'RotateUV_AutoSeam 4.0.4-optionA-rc1'
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import worker_version
+EXPECTED_VERSION = worker_version.expected_banner()
 # chamfer_box was 7 while the fixture was an open mesh with eight corner
 # holes. Repaired, it is a rounded box with one fillet segment and gives
 # 8N + 12 = 20, the same as rounded_N1.
@@ -116,7 +118,7 @@ def main():
         assert got.returncode != 0, 'Malformed OBJ unexpectedly accepted'
         got = call([worker, '--stage32-feature-net'])
         assert got.returncode != 0, 'Unsafe experimental routing flag unexpectedly accepted'
-    print('PASS V4.0.4 Option A Windows native binary checks', flush=True)
+    print(f'PASS {worker_version.expected_version()} Windows native binary checks', flush=True)
     return 0
 
 

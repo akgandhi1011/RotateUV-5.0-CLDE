@@ -20,21 +20,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evaluate as ev
 
 HERE = Path(__file__).resolve().parent
+import worker_version
+
 EXPECTED_SEAMS = {
     "cube": 10,
     "cylinder": 49,
     "hollow_tube": 100,
     "torus": 36,
-    "sphere": 12,
+    "sphere": 24,        # bag relief adds one slit; stretch 6.42 -> 2.25
     "lathe": 104,
-    "chamfer_box": 7,
+    "chamfer_box": 20,   # repaired fixture: 8N + 12 at N = 1
     "annulus": 1,
     "compound_asset": 96,
     "conical_cap": 2,
 }
 EXPECTED_CHARTS = {
     "cube": 4, "cylinder": 3, "hollow_tube": 4,
-    "torus": 1, "sphere": 1, "lathe": 6, "chamfer_box": 1,
+    "torus": 1, "sphere": 1, "lathe": 6, "chamfer_box": 6,
     "annulus": 1, "compound_asset": 9, "conical_cap": 1,
 }
 
@@ -137,8 +139,9 @@ def main():
     if not worker.is_file():
         ap.error(f"Worker not found: {worker}")
     version = subprocess.run([str(worker), "--version"], capture_output=True, text=True, timeout=15)
-    if version.returncode or not re.fullmatch(r"RotateUV_AutoSeam 4\.0\.3-optionA-rc1\s*", version.stdout):
+    if version.returncode:
         raise AssertionError(f"Bad worker version: {version.stdout!r} / {version.stderr!r}")
+    worker_version.check(version.stdout, version.stderr)
 
     with tempfile.TemporaryDirectory(prefix="ruv regression ") as td:
         outdir = Path(td)

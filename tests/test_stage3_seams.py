@@ -18,6 +18,9 @@ import random
 import subprocess
 import sys
 import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import worker_version
 import time
 
 import numpy as np
@@ -94,7 +97,7 @@ def main():
     worker=args.worker.resolve()
     if not worker.is_file():parser.error(f'worker not found: {worker}')
     ver=subprocess.run([str(worker),'--version'],capture_output=True,text=True,timeout=10)
-    if ver.returncode or ver.stdout.strip()!='RotateUV_AutoSeam 4.0.4-optionA-rc1':
+    if ver.returncode or ver.stdout.strip() != worker_version.expected_banner():
         raise AssertionError(f'Wrong Stage 3 version: {ver.stdout.strip()}')
     baseline=args.baseline_worker.resolve() if args.baseline_worker else None
 

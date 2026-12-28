@@ -18,6 +18,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import worker_version
 from rounded_box_stage2 import write_obj
 from evaluate import read_obj, read_seams, build_charts, chart_local, chart_topology
 
@@ -106,7 +107,7 @@ def main():
     args = parser.parse_args()
     worker = args.worker.resolve()
     version = subprocess.run([str(worker), '--version'], capture_output=True, text=True, timeout=10)
-    if version.returncode or version.stdout.strip() != 'RotateUV_AutoSeam 4.0.4-optionA-rc1':
+    if version.returncode or version.stdout.strip() != worker_version.expected_banner():
         raise AssertionError(f'Wrong worker: {version.stdout!r}')
     forbidden = subprocess.run([str(worker), '--stage32-feature-net'], capture_output=True, text=True, timeout=10)
     if forbidden.returncode == 0 or 'retired' not in forbidden.stderr:
