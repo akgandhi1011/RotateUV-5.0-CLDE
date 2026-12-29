@@ -3783,6 +3783,36 @@ fn RotateUV_Open =
             undefined
         )
 
+        -- Geometry-index correspondence check. The native polygon corner IDs
+        -- must use the SAME vertex numbering as snapshotAsMesh. Total area alone
+        -- cannot detect a permutation of vertex indices.
+        fn nativeAutoSeamComparePairs a b =
+        (
+            if a[1] < b[1] then -1
+            else if a[1] > b[1] then 1
+            else if a[2] < b[2] then -1
+            else if a[2] > b[2] then 1
+            else 0
+        )
+
+        fn nativeAutoSeamSortedHasPair sortedPairs a b =
+        (
+            local lo = if a < b then a else b
+            local hi = if a < b then b else a
+            local left = 1
+            local right = sortedPairs.count
+            local found = false
+            while left <= right and not found do
+            (
+                local mid = (left + right) / 2 as integer
+                local p = sortedPairs[mid]
+                if p[1] == lo and p[2] == hi then found = true
+                else if p[1] < lo or (p[1] == lo and p[2] < hi) then left = mid + 1
+                else right = mid - 1
+            )
+            found
+        )
+
         fn nativeAutoSeamExportOBJ outPath =
         (
             local node = activeUnwrapNode()
@@ -3858,6 +3888,52 @@ fn RotateUV_Open =
             (
                 try(delete m)catch()
                 return #(false, "No triangulatable Unwrap geometry polygons.", nv, nf)
+            )
+
+            -- Matching aggregate polygon area does not prove vertex-index
+            -- correspondence. Check triangle count AND every native polygon
+            -- boundary against the evaluated mesh's actual triangle edges.
+            -- The Max triangulation may choose different diagonals, so we do
+            -- not require those diagonals to match the polygon fans.
+            if fanTris != nf then
+            (
+                try(delete m)catch()
+                return #(false, "Unwrap/snapshot triangle counts differ. Check modifiers above Unwrap UVW.", nv, nf)
+            )
+            local snapshotEdges = #()
+            for f = 1 to nf do
+            (
+                local tri = getFace m f
+                local a = tri.x as integer
+                local b = tri.y as integer
+                local c = tri.z as integer
+                local abLo = if a < b then a else b
+                local abHi = if a < b then b else a
+                local bcLo = if b < c then b else c
+                local bcHi = if b < c then c else b
+                local caLo = if c < a then c else a
+                local caHi = if c < a then a else c
+                append snapshotEdges #(abLo, abHi)
+                append snapshotEdges #(bcLo, bcHi)
+                append snapshotEdges #(caLo, caHi)
+            )
+            qsort snapshotEdges nativeAutoSeamComparePairs
+            local badEdge = undefined
+            for vs in polygonLoops while badEdge == undefined do
+            (
+                for k = 1 to vs.count while badEdge == undefined do
+                (
+                    local a = vs[k]
+                    local b = vs[if k == vs.count then 1 else k + 1]
+                    if not (nativeAutoSeamSortedHasPair snapshotEdges a b) do badEdge = #(a, b)
+                )
+            )
+            snapshotEdges = #()
+            if badEdge != undefined then
+            (
+                try(delete m)catch()
+                format "[Unfold UV AutoSeam] REJECTED: geometry vertex IDs differ from evaluated mesh (edge %-% missing).\n" badEdge[1] badEdge[2]
+                return #(false, "Unwrap/snapshot geometry-index mismatch (missing edge " + (badEdge[1] as string) + "-" + (badEdge[2] as string) + "). No seams generated.", nv, nf)
             )
 
             -- Guard against badly mismatched vertex numbering: compare the

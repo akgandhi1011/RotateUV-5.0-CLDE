@@ -34,3 +34,8 @@ def check(stdout, stderr=""):
     if stdout.strip() != expected_banner():
         raise AssertionError("Bad worker version: %r / %r (expected %r)"
                              % (stdout, stderr, expected_banner()))
+
+
+if __name__ == "__main__":
+    # Used by CI, so the YAML never hardcodes the worker version again.
+    print(expected_banner())
