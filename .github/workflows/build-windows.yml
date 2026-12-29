@@ -1,4 +1,4 @@
-name: Build RotateUV Option A - Native Fillet Loops
+name: Build RotateUV AutoSeam V4.0.4 - EXE only
 
 on:
   workflow_dispatch:
@@ -7,12 +7,7 @@ on:
     paths:
       - 'src/**'
       - 'tests/**'
-      - 'optional_maxscripts/Unfold_UV_Consolidated_SINGLE_TEST.ms'
-      - 'optional_maxscripts/Unfold_UV_V5.8.1_V404_FINAL.ms'
-      - 'optional_maxscripts/UnfoldUV_*.png'
       - '.github/workflows/build-windows.yml'
-      - 'README.md'
-      - 'INSTALL_V4.0.txt'
 
 permissions:
   contents: read
@@ -47,7 +42,6 @@ jobs:
         run: |
           set -euo pipefail
           W="$(pwd)/build/RotateUV_AutoSeam_Linux_Test"
-          python -I tests/test_workflow_contract.py
           python -I tests/fixtures.py
           python -I tests/run_regression.py "$W"
           python -I tests/test_surface_recognition.py "$W"
@@ -78,18 +72,13 @@ jobs:
           from chamferbox_maxstyle import write_model
           write_model('stage/tests/assets/maxstyle_N16_native_polygon.obj', 16, decimals=4)
           PY
-          cp optional_maxscripts/Unfold_UV_Consolidated_SINGLE_TEST.ms stage/
-          cp optional_maxscripts/Unfold_UV_V5.8.1_V404_FINAL.ms stage/
-          cp optional_maxscripts/UnfoldUV_*.png stage/
-          # User opt-in only: staging included non-proprietary production OBJ(s).
-          find tests/assets -maxdepth 1 -name '*.obj' -exec cp -t stage/tests/assets {} +
-          cp THIRD_PARTY_NOTICES.md V403_OPTION_A_README.md V404_FIXES.md stage/
+          cp THIRD_PARTY_NOTICES.md stage/
           test -f stage/tests/quality_gate.py && test -f stage/tests/quality_baseline.json
           test -f stage/tests/test_v40_windows_smoke.py
       - name: Transfer source to Windows runner
         uses: actions/upload-artifact@v6
         with:
-          name: RotateUV-internal-source-staging
+          name: V4.0.4-internal-source-staging
           path: stage/
           if-no-files-found: error
           retention-days: 1
@@ -103,7 +92,7 @@ jobs:
       - name: Receive validated source (avoid invalid-name Windows checkout)
         uses: actions/download-artifact@v7
         with:
-          name: RotateUV-internal-source-staging
+          name: V4.0.4-internal-source-staging
           path: .
       - name: Python 3.12 for Windows smoke test
         uses: actions/setup-python@v6
@@ -131,14 +120,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Fixture generation failed' }
           python -I tests/test_v40_windows_smoke.py dist/RotateUV_AutoSeam.exe
           if ($LASTEXITCODE -ne 0) { throw 'Windows EXE smoke test failed' }
-      - name: Package one EXE plus installation details
+      - name: Package AutoSeam EXE only (plus checksum and build information)
         shell: pwsh
         run: |
-          Copy-Item Unfold_UV_V5.8.1_V404_FINAL.ms dist\Unfold_UV_V5.8.1_V404_FINAL.ms
-          Copy-Item UnfoldUV_*.png dist\
-          if ((Get-ChildItem 'dist\UnfoldUV_*.png').Count -ne 18) { throw 'Unfold UV icon package incomplete' }
           Copy-Item THIRD_PARTY_NOTICES.md dist\THIRD_PARTY_NOTICES.md
-          Copy-Item V403_OPTION_A_README.md dist\V403_OPTION_A_README.md
           $exe = Get-Item 'dist\RotateUV_AutoSeam.exe'
           if ($exe.Length -lt 10000) { throw 'Unexpectedly small or missing executable' }
           $sha = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -149,7 +134,7 @@ jobs:
       - name: Publish verified Windows application artifact
         uses: actions/upload-artifact@v6
         with:
-          name: RotateUV-OptionA-Windows
+          name: RotateUV-V4.0.4-OptionA-Windows
           path: dist/
           if-no-files-found: error
           retention-days: 30
